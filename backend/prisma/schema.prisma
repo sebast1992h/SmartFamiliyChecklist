@@ -1,0 +1,69 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Smart Holiday Checklist Datenmodell
+// Stand: 2026-02-03
+
+model VacationCategory {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  icon  String?
+  items MasterItem[]
+  checklists Checklist[]
+}
+
+model ItemCategory {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  color String?
+  items MasterItem[]
+}
+
+model MasterItem {
+  id                 Int              @id @default(autoincrement())
+  name               String
+  factor             Float            @default(1.0)
+  isPerDay           Boolean          @default(false)
+  vacationCategories VacationCategory[]
+  itemCategories     ItemCategory[]
+  persons            Person[]
+  checklistItems     ChecklistItem[]
+}
+
+model Checklist {
+  id                Int              @id @default(autoincrement())
+  name              String
+  days              Int
+  createdAt         DateTime         @default(now())
+  isArchived        Boolean          @default(false)
+  vacationCategory  VacationCategory? @relation(fields: [vacationCategoryId], references: [id])
+  vacationCategoryId Int?
+  items             ChecklistItem[]
+}
+
+model ChecklistItem {
+  id           Int        @id @default(autoincrement())
+  checklist    Checklist  @relation(fields: [checklistId], references: [id])
+  checklistId  Int
+  masterItem   MasterItem? @relation(fields: [masterItemId], references: [id])
+  masterItemId Int?
+  name         String
+  quantity     Int        @default(1)
+  isChecked    Boolean    @default(false)
+
+}
+
+
+
+model Person {
+  id    Int    @id @default(autoincrement())
+  name  String
+  role  String?
+  masterItems MasterItem[]
+}

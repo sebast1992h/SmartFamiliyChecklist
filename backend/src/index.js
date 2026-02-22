@@ -1,0 +1,331 @@
+
+import express from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import { PrismaClient } from '@prisma/client';
+import { registerCrudRoutes } from './api-crud.js';
+
+dotenv.config();
+const prisma = new PrismaClient();
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+// Register generic CRUD API routes for all models
+registerCrudRoutes(app, prisma);
+
+// Vacation Categories
+app.get('/api/vacation-categories', async (req, res) => {
+  const categories = await prisma.vacationCategory.findMany();
+  res.json(categories);
+});
+
+app.post('/api/vacation-categories', async (req, res) => {
+  try {
+    const data = await prisma.vacationCategory.create({
+      data: {
+        name: req.body.name,
+        icon: req.body.icon || null
+      }
+    });
+    res.status(201).json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.put('/api/vacation-categories/:id', async (req, res) => {
+  try {
+    const data = await prisma.vacationCategory.update({
+      where: { id: Number(req.params.id) },
+      data: {
+        name: req.body.name,
+        icon: req.body.icon || null
+      }
+    });
+    res.json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.delete('/api/vacation-categories/:id', async (req, res) => {
+  try {
+    await prisma.vacationCategory.delete({ where: { id: Number(req.params.id) } });
+    res.status(204).end();
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// Item Categories
+app.get('/api/item-categories', async (req, res) => {
+  const categories = await prisma.itemCategory.findMany();
+  res.json(categories);
+});
+
+app.post('/api/item-categories', async (req, res) => {
+  try {
+    const data = await prisma.itemCategory.create({
+      data: {
+        name: req.body.name,
+        color: req.body.color || null
+      }
+    });
+    res.status(201).json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.put('/api/item-categories/:id', async (req, res) => {
+  try {
+    const data = await prisma.itemCategory.update({
+      where: { id: Number(req.params.id) },
+      data: {
+        name: req.body.name,
+        color: req.body.color || null
+      }
+    });
+    res.json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.delete('/api/item-categories/:id', async (req, res) => {
+  try {
+    await prisma.itemCategory.delete({ where: { id: Number(req.params.id) } });
+    res.status(204).end();
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// Master Items
+app.get('/api/master-items', async (req, res) => {
+  const items = await prisma.masterItem.findMany({
+    include: {
+      vacationCategories: true,
+      itemCategories: true,
+      persons: true
+    }
+  });
+  res.json(items);
+});
+
+app.post('/api/master-items', async (req, res) => {
+  try {
+    const data = await prisma.masterItem.create({
+      data: {
+        name: req.body.name,
+        factor: typeof req.body.factor === 'number' ? req.body.factor : Number(req.body.factor || 1),
+        isPerDay: Boolean(req.body.isPerDay),
+        itemCategories: {
+          connect: (req.body.itemCategoryIds || []).map((id) => ({ id: Number(id) }))
+        },
+        vacationCategories: {
+          connect: (req.body.vacationCategoryIds || []).map((id) => ({ id: Number(id) }))
+        },
+        persons: {
+          connect: (req.body.personIds || []).map((id) => ({ id: Number(id) }))
+        }
+      },
+      include: {
+        vacationCategories: true,
+        itemCategories: true,
+        persons: true
+      }
+    });
+    res.status(201).json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.put('/api/master-items/:id', async (req, res) => {
+  try {
+    const data = await prisma.masterItem.update({
+      where: { id: Number(req.params.id) },
+      data: {
+        name: req.body.name,
+        factor: typeof req.body.factor === 'number' ? req.body.factor : Number(req.body.factor || 1),
+        isPerDay: Boolean(req.body.isPerDay),
+        itemCategories: {
+          set: (req.body.itemCategoryIds || []).map((id) => ({ id: Number(id) }))
+        },
+        vacationCategories: {
+          set: (req.body.vacationCategoryIds || []).map((id) => ({ id: Number(id) }))
+        },
+        persons: {
+          set: (req.body.personIds || []).map((id) => ({ id: Number(id) }))
+        }
+      },
+      include: {
+        vacationCategories: true,
+        itemCategories: true,
+        persons: true
+      }
+    });
+    res.json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.delete('/api/master-items/:id', async (req, res) => {
+  try {
+    await prisma.masterItem.delete({ where: { id: Number(req.params.id) } });
+    res.status(204).end();
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// Checklists
+app.get('/api/checklists', async (req, res) => {
+  const archived = req.query.archived === 'true';
+  const checklists = await prisma.checklist.findMany({
+    where: { isArchived: archived },
+    include: {
+      vacationCategory: true,
+      items: {
+        include: {
+          masterItem: {
+            include: {
+              itemCategories: true,
+              persons: true
+            }
+          }
+        }
+      }
+    },
+    orderBy: { createdAt: 'desc' }
+  });
+  res.json(checklists);
+});
+
+app.post('/api/checklists', async (req, res) => {
+  try {
+    const days = Number(req.body.days || 1);
+    const vacationCategoryId = req.body.vacationCategoryId ? Number(req.body.vacationCategoryId) : null;
+
+    if (!req.body.name || !String(req.body.name).trim()) {
+      return res.status(400).json({ error: 'Name ist erforderlich' });
+    }
+
+    if (!Number.isFinite(days) || days < 1) {
+      return res.status(400).json({ error: 'Tage muessen groesser als 0 sein' });
+    }
+
+    const data = await prisma.$transaction(async (tx) => {
+      const masterItems = await tx.masterItem.findMany({
+        where: vacationCategoryId
+          ? {
+              OR: [
+                { vacationCategories: { some: { id: vacationCategoryId } } },
+                { vacationCategories: { none: {} } }
+              ]
+            }
+          : {},
+        include: {
+          persons: true
+        }
+      });
+
+      const checklistItems = masterItems.flatMap((item) => {
+        const quantity = Math.max(1, Math.round((item.isPerDay ? days : 1) * item.factor));
+        if (!item.persons || item.persons.length === 0) {
+          return [{
+            name: item.name,
+            quantity,
+            isChecked: false,
+            masterItemId: item.id
+          }];
+        }
+
+        return item.persons.map((person) => ({
+          name: `${item.name} (${person.name})`,
+          quantity,
+          isChecked: false,
+          masterItemId: item.id
+        }));
+      });
+
+      return tx.checklist.create({
+        data: {
+          name: String(req.body.name).trim(),
+          days,
+          vacationCategoryId,
+          isArchived: Boolean(req.body.isArchived),
+          items: {
+            create: checklistItems
+          }
+        },
+        include: {
+          vacationCategory: true,
+          items: true
+        }
+      });
+    });
+
+    res.status(201).json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.get('/api/checklists/:id', async (req, res) => {
+  const checklist = await prisma.checklist.findUnique({
+    where: { id: Number(req.params.id) },
+    include: {
+      vacationCategory: true,
+      items: {
+        include: {
+          masterItem: {
+            include: {
+              itemCategories: true,
+              persons: true
+            }
+          }
+        }
+      }
+    }
+  });
+  if (!checklist) return res.status(404).json({ error: 'Not found' });
+  res.json(checklist);
+});
+
+app.put('/api/checklists/:id/archive', async (req, res) => {
+  try {
+    const data = await prisma.checklist.update({
+      where: { id: Number(req.params.id) },
+      data: {
+        isArchived: Boolean(req.body.isArchived)
+      }
+    });
+    res.json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.put('/api/checklistitem/:id', async (req, res) => {
+  try {
+    const data = await prisma.checklistItem.update({
+      where: { id: Number(req.params.id) },
+      data: {
+        isChecked: Boolean(req.body.isChecked)
+      }
+    });
+    res.json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+
+app.listen(5000, () => {
+  console.log('Backend listening on port 5000');
+});
