@@ -185,25 +185,30 @@ app.delete('/api/master-items/:id', async (req, res) => {
 
 // Checklists
 app.get('/api/checklists', async (req, res) => {
-  const archived = req.query.archived === 'true';
-  const checklists = await prisma.checklist.findMany({
-    where: { isArchived: archived },
-    include: {
-      vacationCategory: true,
-      items: {
-        include: {
-          masterItem: {
-            include: {
-              itemCategories: true,
-              persons: true
+  try {
+    const archived = req.query.archived === 'true';
+    const checklists = await prisma.checklist.findMany({
+      where: { isArchived: archived },
+      include: {
+        vacationCategory: true,
+        items: {
+          include: {
+            masterItem: {
+              include: {
+                itemCategories: true,
+                persons: true
+              }
             }
           }
         }
-      }
-    },
-    orderBy: { createdAt: 'desc' }
-  });
-  res.json(checklists);
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+    res.json(checklists);
+  } catch (e) {
+    console.error('GET /api/checklists failed:', e);
+    res.status(500).json({ error: 'Fehler beim Laden der Checklisten' });
+  }
 });
 
 app.post('/api/checklists', async (req, res) => {
@@ -277,24 +282,29 @@ app.post('/api/checklists', async (req, res) => {
 });
 
 app.get('/api/checklists/:id', async (req, res) => {
-  const checklist = await prisma.checklist.findUnique({
-    where: { id: Number(req.params.id) },
-    include: {
-      vacationCategory: true,
-      items: {
-        include: {
-          masterItem: {
-            include: {
-              itemCategories: true,
-              persons: true
+  try {
+    const checklist = await prisma.checklist.findUnique({
+      where: { id: Number(req.params.id) },
+      include: {
+        vacationCategory: true,
+        items: {
+          include: {
+            masterItem: {
+              include: {
+                itemCategories: true,
+                persons: true
+              }
             }
           }
         }
       }
-    }
-  });
-  if (!checklist) return res.status(404).json({ error: 'Not found' });
-  res.json(checklist);
+    });
+    if (!checklist) return res.status(404).json({ error: 'Not found' });
+    res.json(checklist);
+  } catch (e) {
+    console.error('GET /api/checklists/:id failed:', e);
+    res.status(500).json({ error: 'Fehler beim Laden der Checkliste' });
+  }
 });
 
 app.put('/api/checklists/:id/archive', async (req, res) => {
