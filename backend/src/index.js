@@ -17,8 +17,13 @@ registerCrudRoutes(app, prisma);
 
 // Vacation Categories
 app.get('/api/vacation-categories', async (req, res) => {
-  const categories = await prisma.vacationCategory.findMany();
-  res.json(categories);
+  try {
+    const categories = await prisma.vacationCategory.findMany();
+    res.json(categories);
+  } catch (e) {
+    console.error('GET /api/vacation-categories failed:', e);
+    res.status(500).json({ error: 'Fehler beim Laden der Urlaubsarten' });
+  }
 });
 
 app.post('/api/vacation-categories', async (req, res) => {
@@ -61,8 +66,13 @@ app.delete('/api/vacation-categories/:id', async (req, res) => {
 
 // Item Categories
 app.get('/api/item-categories', async (req, res) => {
-  const categories = await prisma.itemCategory.findMany();
-  res.json(categories);
+  try {
+    const categories = await prisma.itemCategory.findMany();
+    res.json(categories);
+  } catch (e) {
+    console.error('GET /api/item-categories failed:', e);
+    res.status(500).json({ error: 'Fehler beim Laden der Kategorien' });
+  }
 });
 
 app.post('/api/item-categories', async (req, res) => {
@@ -105,14 +115,19 @@ app.delete('/api/item-categories/:id', async (req, res) => {
 
 // Master Items
 app.get('/api/master-items', async (req, res) => {
-  const items = await prisma.masterItem.findMany({
-    include: {
-      vacationCategories: true,
-      itemCategories: true,
-      persons: true
-    }
-  });
-  res.json(items);
+  try {
+    const items = await prisma.masterItem.findMany({
+      include: {
+        vacationCategories: true,
+        itemCategories: true,
+        persons: true
+      }
+    });
+    res.json(items);
+  } catch (e) {
+    console.error('GET /api/master-items failed:', e);
+    res.status(500).json({ error: 'Fehler beim Laden der Master-Items' });
+  }
 });
 
 app.post('/api/master-items', async (req, res) => {

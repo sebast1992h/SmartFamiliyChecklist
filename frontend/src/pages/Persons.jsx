@@ -11,8 +11,14 @@ export default function Persons() {
 
   useEffect(() => {
     fetch('/api/person')
-      .then(res => res.json())
-      .then(setPersons)
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error || 'Fehler beim Laden der Personen');
+        }
+        return data;
+      })
+      .then((data) => setPersons(Array.isArray(data) ? data : []))
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
