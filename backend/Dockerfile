@@ -5,5 +5,6 @@ COPY package.json package-lock.json* ./
 RUN npm install || yarn install
 COPY . .
 RUN npx prisma generate
+RUN chmod +x /app/start.sh
 EXPOSE 5000
-CMD ["npm", "run", "start"]
+CMD ["/app/start.sh"]
