@@ -195,8 +195,7 @@ app.get('/api/checklists', async (req, res) => {
           include: {
             masterItem: {
               include: {
-                itemCategories: true,
-                persons: true
+                itemCategories: true
               }
             }
           }
@@ -291,8 +290,7 @@ app.get('/api/checklists/:id', async (req, res) => {
           include: {
             masterItem: {
               include: {
-                itemCategories: true,
-                persons: true
+                itemCategories: true
               }
             }
           }
