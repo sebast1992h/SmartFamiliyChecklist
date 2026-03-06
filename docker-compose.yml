@@ -10,7 +10,7 @@ services:
     ports:
       - "5431:5432"
     volumes:
-      - ./postgres-data:/var/lib/postgresql/data
+      - smartholidaychecklist:/var/lib/postgresql/data
   backend:
     build: ./backend
     depends_on:
@@ -27,3 +27,7 @@ services:
     ports:
       - "8090:80"
     restart: unless-stopped
+
+volumes:
+  smartholidaychecklist:
+    external: true
