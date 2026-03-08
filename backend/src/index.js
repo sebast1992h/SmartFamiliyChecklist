@@ -153,6 +153,52 @@ app.post('/api/master-items', async (req, res) => {
         persons: true
       }
     });
+
+    // Add to all active (non-archived) checklists if requested
+    if (req.body.addToActiveChecklists) {
+      const activeChecklists = await prisma.checklist.findMany({
+        where: { isArchived: false }
+      });
+      const personIds = req.body.personIds || [];
+      let assignedPersons = [];
+      if (personIds.length > 0) {
+        assignedPersons = await prisma.person.findMany({
+          where: { id: { in: personIds.map(Number) } }
+        });
+      }
+
+      for (const checklist of activeChecklists) {
+        const quantity = Math.max(1, Math.round((data.isPerDay ? checklist.days : 1) * data.factor));
+        const categoryName = data.itemCategories?.[0]?.name || null;
+
+        if (assignedPersons.length === 0) {
+          await prisma.checklistItem.create({
+            data: {
+              checklistId: checklist.id,
+              masterItemId: data.id,
+              name: data.name,
+              quantity,
+              isChecked: false,
+              category: categoryName
+            }
+          });
+        } else {
+          for (const person of assignedPersons) {
+            await prisma.checklistItem.create({
+              data: {
+                checklistId: checklist.id,
+                masterItemId: data.id,
+                name: `${data.name} (${person.name})`,
+                quantity,
+                isChecked: false,
+                category: categoryName
+              }
+            });
+          }
+        }
+      }
+    }
+
     res.status(201).json(data);
   } catch (e) {
     res.status(400).json({ error: e.message });

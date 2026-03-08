@@ -20,6 +20,7 @@ export default function MasterList() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [addToActive, setAddToActive] = useState(false);
 
   // Filter state
   const [filterName, setFilterName] = useState('');
@@ -71,7 +72,8 @@ export default function MasterList() {
         isPerDay: Boolean(itemForm.isPerDay),
         itemCategoryIds: itemForm.itemCategoryIds,
         vacationCategoryIds: itemForm.vacationCategoryIds,
-        personIds: itemForm.personIds
+        personIds: itemForm.personIds,
+        addToActiveChecklists: !itemForm.id && addToActive
       };
       const url = itemForm.id ? `/api/master-items/${itemForm.id}` : '/api/master-items';
       const method = itemForm.id ? 'PUT' : 'POST';
@@ -82,6 +84,7 @@ export default function MasterList() {
       });
       if (!res.ok) throw new Error('Fehler beim Speichern des Items');
       setItemForm(emptyItemForm);
+      setAddToActive(false);
       await loadData();
     } catch (err) {
       setError(err.message);
@@ -209,6 +212,16 @@ export default function MasterList() {
                   ))}
                 </select>
               </div>
+              {!itemForm.id && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={addToActive}
+                    onChange={(e) => setAddToActive(e.target.checked)}
+                  />
+                  Auch zu aktiven Checklisten hinzufuegen
+                </label>
+              )}
               <div className="flex gap-2">
                 <button
                   type="submit"

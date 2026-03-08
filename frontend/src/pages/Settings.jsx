@@ -23,6 +23,7 @@ export default function Settings() {
   const [itemForm, setItemForm] = useState(emptyItemForm);
   const [savingCategory, setSavingCategory] = useState(false);
   const [savingItem, setSavingItem] = useState(false);
+  const [addToActive, setAddToActive] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -116,7 +117,8 @@ export default function Settings() {
         isPerDay: Boolean(itemForm.isPerDay),
         itemCategoryIds: itemForm.itemCategoryIds,
         vacationCategoryIds: itemForm.vacationCategoryIds,
-        personIds: itemForm.personIds
+        personIds: itemForm.personIds,
+        addToActiveChecklists: !itemForm.id && addToActive
       };
       const url = itemForm.id ? `/api/master-items/${itemForm.id}` : '/api/master-items';
       const method = itemForm.id ? 'PUT' : 'POST';
@@ -127,6 +129,7 @@ export default function Settings() {
       });
       if (!res.ok) throw new Error('Fehler beim Speichern des Items');
       setItemForm(emptyItemForm);
+      setAddToActive(false);
       await loadData();
     } catch (err) {
       setError(err.message);
@@ -326,6 +329,16 @@ export default function Settings() {
                   ))}
                 </select>
               </div>
+              {!itemForm.id && (
+                <label className="flex items-center gap-2 text-sm md:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={addToActive}
+                    onChange={(e) => setAddToActive(e.target.checked)}
+                  />
+                  Auch zu aktiven Checklisten hinzufuegen
+                </label>
+              )}
               <div className="md:col-span-2 flex gap-2">
                 <button
                   type="submit"
