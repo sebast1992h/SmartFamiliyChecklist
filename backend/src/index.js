@@ -348,6 +348,49 @@ app.put('/api/checklistitem/:id', async (req, res) => {
   }
 });
 
+// Add custom item to an existing checklist
+app.post('/api/checklists/:id/items', async (req, res) => {
+  try {
+    const checklistId = Number(req.params.id);
+    const { name, quantity, categoryId, personName } = req.body;
+
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ error: 'Name ist erforderlich' });
+    }
+
+    const checklist = await prisma.checklist.findUnique({ where: { id: checklistId } });
+    if (!checklist) return res.status(404).json({ error: 'Checkliste nicht gefunden' });
+
+    const itemName = personName ? `${String(name).trim()} (${personName})` : String(name).trim();
+
+    let categoryName = null;
+    if (categoryId) {
+      const cat = await prisma.itemCategory.findUnique({ where: { id: Number(categoryId) } });
+      if (cat) categoryName = cat.name;
+    }
+
+    const item = await prisma.checklistItem.create({
+      data: {
+        checklistId,
+        name: itemName,
+        quantity: Math.max(1, Number(quantity) || 1),
+        isChecked: false,
+        masterItemId: null,
+        category: categoryName
+      },
+      include: {
+        masterItem: {
+          include: { itemCategories: true }
+        }
+      }
+    });
+
+    res.status(201).json(item);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
 
 app.listen(5000, () => {
   console.log('Backend listening on port 5000');

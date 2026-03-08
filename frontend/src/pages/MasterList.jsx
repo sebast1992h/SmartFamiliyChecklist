@@ -21,6 +21,11 @@ export default function MasterList() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
+  // Filter state
+  const [filterName, setFilterName] = useState('');
+  const [filterCategoryId, setFilterCategoryId] = useState('');
+  const [filterPersonId, setFilterPersonId] = useState('');
+
   const loadData = async () => {
     setLoading(true);
     setError(null);
@@ -227,8 +232,47 @@ export default function MasterList() {
 
           <section className="bg-white rounded-xl shadow p-6 space-y-4 lg:col-span-2 dark:bg-darkcard dark:text-darktext">
             <h2 className="text-lg font-semibold">Item Uebersicht</h2>
+
+            {/* Filter */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                type="text"
+                className="border rounded px-3 py-2 text-sm bg-white text-gray-900 placeholder-gray-400 dark:bg-darkcard dark:text-darktext dark:border-gray-700 dark:placeholder-darkmuted"
+                placeholder="Nach Item filtern..."
+                value={filterName}
+                onChange={(e) => setFilterName(e.target.value)}
+              />
+              <select
+                className="border rounded px-3 py-2 text-sm bg-white text-gray-900 dark:bg-darkcard dark:text-darktext dark:border-gray-700"
+                value={filterCategoryId}
+                onChange={(e) => setFilterCategoryId(e.target.value)}
+              >
+                <option value="">Alle Kategorien</option>
+                {itemCategories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>{cat.name}</option>
+                ))}
+              </select>
+              <select
+                className="border rounded px-3 py-2 text-sm bg-white text-gray-900 dark:bg-darkcard dark:text-darktext dark:border-gray-700"
+                value={filterPersonId}
+                onChange={(e) => setFilterPersonId(e.target.value)}
+              >
+                <option value="">Alle Personen</option>
+                {persons.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}{p.role ? ` (${p.role})` : ''}</option>
+                ))}
+              </select>
+            </div>
+
             <div className="space-y-3">
-              {items.map((item) => (
+              {items
+                .filter((item) => {
+                  if (filterName && !item.name.toLowerCase().includes(filterName.toLowerCase())) return false;
+                  if (filterCategoryId && !(item.itemCategories || []).some((c) => c.id === Number(filterCategoryId))) return false;
+                  if (filterPersonId && !(item.persons || []).some((p) => p.id === Number(filterPersonId))) return false;
+                  return true;
+                })
+                .map((item) => (
                 <div key={item.id} className="border rounded-lg p-4 dark:border-gray-700">
                   <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
@@ -263,8 +307,13 @@ export default function MasterList() {
                   </div>
                 </div>
               ))}
-              {items.length === 0 && (
-                <div className="text-sm text-gray-500">Keine Items vorhanden.</div>
+              {items.filter((item) => {
+                if (filterName && !item.name.toLowerCase().includes(filterName.toLowerCase())) return false;
+                if (filterCategoryId && !(item.itemCategories || []).some((c) => c.id === Number(filterCategoryId))) return false;
+                if (filterPersonId && !(item.persons || []).some((p) => p.id === Number(filterPersonId))) return false;
+                return true;
+              }).length === 0 && (
+                <div className="text-sm text-gray-500">Keine Items gefunden.</div>
               )}
             </div>
           </section>

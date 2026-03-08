@@ -56,7 +56,7 @@ model ChecklistItem {
   name         String
   quantity     Int        @default(1)
   isChecked    Boolean    @default(false)
-
+  category     String?
 }
 
 

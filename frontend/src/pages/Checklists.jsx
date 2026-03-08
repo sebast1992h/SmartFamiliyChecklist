@@ -8,6 +8,17 @@ export default function Checklists() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Modal state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalChecklistId, setModalChecklistId] = useState(null);
+  const [modalName, setModalName] = useState('');
+  const [modalCategoryId, setModalCategoryId] = useState('');
+  const [modalPersonId, setModalPersonId] = useState('');
+  const [modalQuantity, setModalQuantity] = useState(1);
+  const [categories, setCategories] = useState([]);
+  const [persons, setPersons] = useState([]);
+  const [modalSaving, setModalSaving] = useState(false);
+
   const loadData = async (archived) => {
     setLoading(true);
     setError(null);
@@ -85,12 +96,68 @@ export default function Checklists() {
     return match ? match[1] : null;
   };
 
+  const openAddItemModal = async (checklistId) => {
+    setModalChecklistId(checklistId);
+    setModalName('');
+    setModalCategoryId('');
+    setModalPersonId('');
+    setModalQuantity(1);
+    setModalOpen(true);
+
+    try {
+      const [catRes, persRes] = await Promise.all([
+        fetch('/api/item-categories'),
+        fetch('/api/person')
+      ]);
+      const catData = await catRes.json();
+      const persData = await persRes.json();
+      setCategories(Array.isArray(catData) ? catData : []);
+      setPersons(Array.isArray(persData) ? persData : []);
+    } catch {
+      setCategories([]);
+      setPersons([]);
+    }
+  };
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setModalChecklistId(null);
+  };
+
+  const submitCustomItem = async (e) => {
+    e.preventDefault();
+    if (!modalName.trim()) return;
+    setModalSaving(true);
+    setError(null);
+
+    try {
+      const personObj = persons.find((p) => p.id === Number(modalPersonId));
+      const res = await fetch(`/api/checklists/${modalChecklistId}/items`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: modalName.trim(),
+          quantity: Number(modalQuantity) || 1,
+          categoryId: modalCategoryId ? Number(modalCategoryId) : null,
+          personName: personObj ? personObj.name : null
+        })
+      });
+      if (!res.ok) throw new Error('Fehler beim Hinzufuegen des Items');
+      closeModal();
+      await loadData(showArchived);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setModalSaving(false);
+    }
+  };
+
   const buildGroups = (items) => {
     const visibleItems = (items || []).filter((item) => (showCheckedItems ? true : !item.isChecked));
     const grouped = new Map();
 
     visibleItems.forEach((item) => {
-      const categoryName = item.masterItem?.itemCategories?.[0]?.name || 'Ohne Kategorie';
+      const categoryName = item.masterItem?.itemCategories?.[0]?.name || item.category || 'Ohne Kategorie';
       const personName = extractPersonName(item.name) || 'Allgemein';
 
       if (!grouped.has(categoryName)) {
@@ -182,7 +249,14 @@ export default function Checklists() {
                 </div>
 
                 {!showArchived && (
-                  <div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className="px-3 py-1.5 rounded bg-primary-500 hover:bg-primary-700 text-white text-sm font-semibold transition-all"
+                      onClick={() => openAddItemModal(checklist.id)}
+                    >
+                      + Item hinzufuegen
+                    </button>
                     <button
                       type="button"
                       className="px-3 py-1.5 rounded bg-gray-200 hover:bg-gray-300 text-gray-700 text-sm font-semibold transition-all dark:bg-darkcard dark:text-darktext dark:hover:bg-gray-700"
@@ -255,6 +329,84 @@ export default function Checklists() {
           </ul>
         )}
       </section>
+
+      {/* Modal: Individuelles Item hinzufuegen */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white dark:bg-darkcard rounded-xl shadow-xl p-6 w-full max-w-md mx-4">
+            <h3 className="text-lg font-semibold mb-4">Individuelles Item hinzufuegen</h3>
+            <form onSubmit={submitCustomItem} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Name *</label>
+                <input
+                  type="text"
+                  className="w-full border rounded px-3 py-2 dark:bg-gray-800 dark:border-gray-600"
+                  value={modalName}
+                  onChange={(e) => setModalName(e.target.value)}
+                  autoFocus
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1">Kategorie</label>
+                <select
+                  className="w-full border rounded px-3 py-2 dark:bg-gray-800 dark:border-gray-600"
+                  value={modalCategoryId}
+                  onChange={(e) => setModalCategoryId(e.target.value)}
+                >
+                  <option value="">Ohne Kategorie</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>{cat.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1">Person</label>
+                <select
+                  className="w-full border rounded px-3 py-2 dark:bg-gray-800 dark:border-gray-600"
+                  value={modalPersonId}
+                  onChange={(e) => setModalPersonId(e.target.value)}
+                >
+                  <option value="">Allgemein</option>
+                  {persons.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1">Menge</label>
+                <input
+                  type="number"
+                  min="1"
+                  className="w-full border rounded px-3 py-2 dark:bg-gray-800 dark:border-gray-600"
+                  value={modalQuantity}
+                  onChange={(e) => setModalQuantity(e.target.value)}
+                />
+              </div>
+
+              <div className="flex gap-3 justify-end pt-2">
+                <button
+                  type="button"
+                  className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold dark:bg-gray-700 dark:text-darktext dark:hover:bg-gray-600"
+                  onClick={closeModal}
+                >
+                  Abbrechen
+                </button>
+                <button
+                  type="submit"
+                  disabled={modalSaving}
+                  className="px-4 py-2 rounded bg-primary-500 hover:bg-primary-700 text-white font-semibold disabled:opacity-50"
+                >
+                  {modalSaving ? 'Speichern ...' : 'Hinzufuegen'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
