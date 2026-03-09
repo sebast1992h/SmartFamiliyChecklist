@@ -10,19 +10,29 @@ const initialForm = {
 export default function NewChecklist() {
   const navigate = useNavigate();
   const [vacationCategories, setVacationCategories] = useState([]);
+  const [persons, setPersons] = useState([]);
+  const [selectedPersonIds, setSelectedPersonIds] = useState([]);
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const loadCategories = async () => {
+    const loadData = async () => {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch('/api/vacation-categories');
-        if (!res.ok) throw new Error('Fehler beim Laden der Urlaubsarten');
-        setVacationCategories(await res.json());
+        const [catRes, persRes] = await Promise.all([
+          fetch('/api/vacation-categories'),
+          fetch('/api/person')
+        ]);
+        if (!catRes.ok || !persRes.ok) throw new Error('Fehler beim Laden der Daten');
+        const catData = await catRes.json();
+        const persData = await persRes.json();
+        setVacationCategories(catData);
+        const personsList = Array.isArray(persData) ? persData : [];
+        setPersons(personsList);
+        setSelectedPersonIds(personsList.map((p) => p.id));
       } catch (err) {
         setError(err.message);
       } finally {
@@ -30,7 +40,7 @@ export default function NewChecklist() {
       }
     };
 
-    loadCategories();
+    loadData();
   }, []);
 
   const onSubmit = async (event) => {
@@ -50,7 +60,8 @@ export default function NewChecklist() {
         name: form.name.trim(),
         days,
         vacationCategoryId: form.vacationCategoryId ? Number(form.vacationCategoryId) : null,
-        isArchived: false
+        isArchived: false,
+        selectedPersonIds
       };
 
       const res = await fetch('/api/checklists', {
@@ -133,6 +144,30 @@ export default function NewChecklist() {
                 ))}
               </select>
             </div>
+
+            {persons.length > 0 && (
+              <div>
+                <label className="block text-sm font-medium mb-2">Wer kommt mit?</label>
+                <div className="space-y-2">
+                  {persons.map((person) => (
+                    <label key={person.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={selectedPersonIds.includes(person.id)}
+                        onChange={(e) => {
+                          setSelectedPersonIds((prev) =>
+                            e.target.checked
+                              ? [...prev, person.id]
+                              : prev.filter((id) => id !== person.id)
+                          );
+                        }}
+                      />
+                      {person.name}{person.role ? ` (${person.role})` : ''}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex gap-2">
               <button

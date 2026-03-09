@@ -299,6 +299,9 @@ app.post('/api/checklists', async (req, res) => {
         }
       });
 
+      const selectedPersonIds = (req.body.selectedPersonIds || []).map(Number);
+      const hasPersonFilter = selectedPersonIds.length > 0;
+
       const checklistItems = masterItems.flatMap((item) => {
         const quantity = Math.max(1, Math.round((item.isPerDay ? days : 1) * item.factor));
         if (!item.persons || item.persons.length === 0) {
@@ -310,7 +313,13 @@ app.post('/api/checklists', async (req, res) => {
           }];
         }
 
-        return item.persons.map((person) => ({
+        const relevantPersons = hasPersonFilter
+          ? item.persons.filter((p) => selectedPersonIds.includes(p.id))
+          : item.persons;
+
+        if (relevantPersons.length === 0) return [];
+
+        return relevantPersons.map((person) => ({
           name: `${item.name} (${person.name})`,
           quantity,
           isChecked: false,
