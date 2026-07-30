@@ -55,9 +55,227 @@ app.put('/api/vacation-categories/:id', async (req, res) => {
   }
 });
 
+app.get('/api/vacation-categories/:id/assignments', async (req, res) => {
+  try {
+    const categoryId = Number(req.params.id);
+    if (!Number.isFinite(categoryId)) {
+      return res.status(400).json({ error: 'Ungueltige Urlaubsart-ID' });
+    }
+
+    const category = await prisma.vacationCategory.findUnique({
+      where: { id: categoryId }
+    });
+    if (!category) {
+      return res.status(404).json({ error: 'Urlaubsart nicht gefunden' });
+    }
+
+    const items = await prisma.masterItem.findMany({
+      include: {
+        vacationCategories: {
+          select: { id: true }
+        },
+        itemCategories: true,
+        persons: true
+      },
+      orderBy: {
+        name: 'asc'
+      }
+    });
+
+    const mappedItems = items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      factor: item.factor,
+      isPerDay: item.isPerDay,
+      itemCategories: item.itemCategories,
+      persons: item.persons,
+      isAssigned: item.vacationCategories.some((vacationCategory) => vacationCategory.id === categoryId)
+    }));
+
+    res.json({ category, items: mappedItems });
+  } catch (e) {
+    console.error('GET /api/vacation-categories/:id/assignments failed:', e);
+    res.status(500).json({ error: 'Fehler beim Laden der Item-Zuordnung' });
+  }
+});
+
+app.post('/api/vacation-categories/:id/assign-items', async (req, res) => {
+  try {
+    const categoryId = Number(req.params.id);
+    if (!Number.isFinite(categoryId)) {
+      return res.status(400).json({ error: 'Ungueltige Urlaubsart-ID' });
+    }
+
+    const itemIds = Array.isArray(req.body.itemIds)
+      ? req.body.itemIds.map((id) => Number(id)).filter((id) => Number.isFinite(id))
+      : [];
+
+    if (itemIds.length === 0) {
+      return res.status(400).json({ error: 'Keine gueltigen Item-IDs uebergeben' });
+    }
+
+    const category = await prisma.vacationCategory.findUnique({
+      where: { id: categoryId }
+    });
+    if (!category) {
+      return res.status(404).json({ error: 'Urlaubsart nicht gefunden' });
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      let newlyAssignedCount = 0;
+
+      for (const itemId of itemIds) {
+        const existing = await tx.masterItem.findUnique({
+          where: { id: itemId },
+          include: {
+            vacationCategories: {
+              where: { id: categoryId },
+              select: { id: true }
+            }
+          }
+        });
+
+        if (!existing) continue;
+        if (existing.vacationCategories.length > 0) continue;
+
+        await tx.masterItem.update({
+          where: { id: itemId },
+          data: {
+            vacationCategories: {
+              connect: { id: categoryId }
+            }
+          }
+        });
+
+        newlyAssignedCount += 1;
+      }
+
+      const assignedItemsCount = await tx.masterItem.count({
+        where: {
+          vacationCategories: {
+            some: { id: categoryId }
+          }
+        }
+      });
+
+      return {
+        newlyAssignedCount,
+        requestedCount: itemIds.length,
+        assignedItemsCount
+      };
+    });
+
+    res.json(result);
+  } catch (e) {
+    console.error('POST /api/vacation-categories/:id/assign-items failed:', e);
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.get('/api/vacation-categories/:id/delete-impact', async (req, res) => {
+  try {
+    const categoryId = Number(req.params.id);
+    if (!Number.isFinite(categoryId)) {
+      return res.status(400).json({ error: 'Ungueltige Urlaubsart-ID' });
+    }
+
+    const category = await prisma.vacationCategory.findUnique({
+      where: { id: categoryId }
+    });
+    if (!category) {
+      return res.status(404).json({ error: 'Urlaubsart nicht gefunden' });
+    }
+
+    const [assignedItemsCount, linkedChecklistsCount] = await Promise.all([
+      prisma.masterItem.count({
+        where: {
+          vacationCategories: {
+            some: { id: categoryId }
+          }
+        }
+      }),
+      prisma.checklist.count({
+        where: { vacationCategoryId: categoryId }
+      })
+    ]);
+
+    res.json({
+      categoryId,
+      categoryName: category.name,
+      assignedItemsCount,
+      linkedChecklistsCount
+    });
+  } catch (e) {
+    console.error('GET /api/vacation-categories/:id/delete-impact failed:', e);
+    res.status(500).json({ error: 'Fehler beim Ermitteln der Loesch-Auswirkungen' });
+  }
+});
+
 app.delete('/api/vacation-categories/:id', async (req, res) => {
   try {
-    await prisma.vacationCategory.delete({ where: { id: Number(req.params.id) } });
+    const categoryId = Number(req.params.id);
+    if (!Number.isFinite(categoryId)) {
+      return res.status(400).json({ error: 'Ungueltige Urlaubsart-ID' });
+    }
+
+    const category = await prisma.vacationCategory.findUnique({
+      where: { id: categoryId }
+    });
+    if (!category) {
+      return res.status(404).json({ error: 'Urlaubsart nicht gefunden' });
+    }
+
+    const [assignedItemsCount, linkedChecklistsCount] = await Promise.all([
+      prisma.masterItem.count({
+        where: {
+          vacationCategories: {
+            some: { id: categoryId }
+          }
+        }
+      }),
+      prisma.checklist.count({
+        where: { vacationCategoryId: categoryId }
+      })
+    ]);
+
+    const forceDelete = String(req.query.force || '').toLowerCase() === 'true';
+    if (!forceDelete) {
+      return res.status(409).json({
+        error: 'Loeschung erfordert Bestaetigung',
+        assignedItemsCount,
+        linkedChecklistsCount
+      });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      const linkedItems = await tx.masterItem.findMany({
+        where: {
+          vacationCategories: {
+            some: { id: categoryId }
+          }
+        },
+        select: { id: true }
+      });
+
+      for (const item of linkedItems) {
+        await tx.masterItem.update({
+          where: { id: item.id },
+          data: {
+            vacationCategories: {
+              disconnect: { id: categoryId }
+            }
+          }
+        });
+      }
+
+      await tx.checklist.updateMany({
+        where: { vacationCategoryId: categoryId },
+        data: { vacationCategoryId: null }
+      });
+
+      await tx.vacationCategory.delete({ where: { id: categoryId } });
+    });
+
     res.status(204).end();
   } catch (e) {
     res.status(400).json({ error: e.message });
