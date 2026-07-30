@@ -60,9 +60,19 @@ export default function VacationCategories() {
   };
 
   const onDelete = async (categoryId) => {
-    if (!window.confirm('Urlaubsart wirklich loeschen?')) return;
     try {
-      const res = await fetch(`/api/vacation-categories/${categoryId}`, { method: 'DELETE' });
+      const impactRes = await fetch(`/api/vacation-categories/${categoryId}/delete-impact`);
+      if (!impactRes.ok) throw new Error('Fehler beim Laden der Loesch-Auswirkungen');
+      const impact = await impactRes.json();
+
+      const confirmed = window.confirm(
+        `Urlaubsart wirklich loeschen?\n\n` +
+        `Zugeordnete Items: ${impact.assignedItemsCount}\n` +
+        `Betroffene Checklisten: ${impact.linkedChecklistsCount}`
+      );
+      if (!confirmed) return;
+
+      const res = await fetch(`/api/vacation-categories/${categoryId}?force=true`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Fehler beim Loeschen der Urlaubsart');
       await loadData();
     } catch (err) {
@@ -143,6 +153,12 @@ export default function VacationCategories() {
                     {category.icon && <div className="text-xs text-gray-500 dark:text-darkmuted">Icon: {category.icon}</div>}
                   </div>
                   <div className="flex gap-2">
+                    <Link
+                      to={`/vacation-categories/${category.id}/items`}
+                      className="text-sm px-3 py-1 rounded bg-primary-100 hover:bg-primary-200 text-primary-700"
+                    >
+                      Items zuordnen
+                    </Link>
                     <button
                       className="text-sm px-3 py-1 rounded bg-gray-200 hover:bg-gray-300 dark:bg-darkcard dark:text-darktext dark:hover:bg-gray-700"
                       onClick={() => onEdit(category)}

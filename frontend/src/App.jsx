@@ -5,6 +5,7 @@ import Home from './pages/Home';
 import Persons from './pages/Persons';
 import Settings from './pages/Settings';
 import VacationCategories from './pages/VacationCategories';
+import VacationCategoryAssignments from './pages/VacationCategoryAssignments';
 import MasterList from './pages/MasterList';
 import NewChecklist from './pages/NewChecklist';
 import Checklists from './pages/Checklists';
@@ -33,6 +34,11 @@ function App() {
         <Route path="/vacation-categories" element={
           <AppShell>
             <VacationCategories />
+          </AppShell>
+        } />
+        <Route path="/vacation-categories/:id/items" element={
+          <AppShell>
+            <VacationCategoryAssignments />
           </AppShell>
         } />
         <Route path="/master-list" element={
